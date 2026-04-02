@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Agriculture AI System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Orbitron:wght@700&display=swap"
+    rel="stylesheet">
+  <script
+    type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #050d14;
+      --panel: rgba(10, 25, 40, 0.85);
+      --border: rgba(0, 200, 150, 0.25);
+      --accent: #00e5a0;
+      --accent2: #00bfff;
+      --accent3: #ff6b6b;
+      --accent4: #ffd166;
+      --text: #e0f7f3;
+      --muted: #6a9baa;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* ── Header ── */
+    #header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      height: 56px;
+      background: rgba(5, 13, 20, 0.95);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      backdrop-filter: blur(12px);
+    }
+
+    #header h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1rem;
+      letter-spacing: 2px;
+      color: var(--accent);
+      text-shadow: 0 0 18px rgba(0, 229, 160, 0.6);
+    }
+
+    .header-badges {
+      display: flex;
+      gap: 10px;
+    }
+
+    .badge {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid;
+    }
+
+    .badge-ts {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(0, 229, 160, 0.08);
+    }
+
+    .badge-lstm {
+      border-color: var(--accent2);
+      color: var(--accent2);
+      background: rgba(0, 191, 255, 0.08);
+    }
+
+    .badge-dqn {
+      border-color: var(--accent3);
+      color: var(--accent3);
+      background: rgba(255, 107, 107, 0.08);
+    }
+
+    /* ── Three.js canvas ── */
+    #canvas-container {
+      position: fixed;
+      inset: 56px 0 0 0;
+      z-index: 0;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* ── Layout wrapper ── */
+    #ui-overlay {
+      position: fixed;
+      inset: 56px 0 0 0;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: 300px 1fr 300px;
+      grid-template-rows: 1fr;
+      pointer-events: none;
+      padding: 16px;
+      gap: 16px;
+    }
+
+    /* ── Panel shared ── */
+    .panel {
+      pointer-events: all;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(18px);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: calc(100vh - 56px - 32px);
+      overflow-y: auto;
+    }
+
+    .panel::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .panel::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+    }
+
+    .panel-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.72rem;
+      letter-spacing: 2px;
+      color: var(--accent);
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulse 1.5s infinite;
+    }
+
+    /* ── Left Panel ── */
+    #panel-left {
+      grid-column: 1;
+      align-self: start;
+    }
+
+    /* ── Right Panel ── */
+    #panel-right {
+      grid-column: 3;
+      align-self: start;
+    }
+
+    /* ── Bottom center ── */
+    #panel-center {
+      grid-column: 2;
+      align-self: end;
+      pointer-events: all;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(18px);
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ── Metric card ── */
+    .metric-card {
+      background: rgba(0, 229, 160, 0.04);
+      border: 1px solid rgba(0, 229, 160, 0.12);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .metric-label {
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .metric-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-top: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .metric-sub {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ── Sensor heatmap ── */
+    #heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 3px;
+    }
+
+    .heatmap-cell {
+      aspect-ratio: 1;
+      border-radius: 3px;
+      transition: all 0.5s ease;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .heatmap-cell:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: 110%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.9);
+      color: #fff;
+      font-size: 0.6rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 200;
+    }
+
+    /* ── Chart ── */
+    .chart-wrap {
+      position: relative;
+      height: 140px;
+    }
+
+    /* ── DQN action display ── */
+    .action-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .action-btn {
+      flex: 1;
+      padding: 8px 4px;
+      border-radius: 8px;
+      border: 1px solid;
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-align: center;
+      transition: all 0.3s ease;
+      cursor: default;
+      letter-spacing: 0.5px;
+    }
+
+    .action-btn.active-action {
+      box-shadow: 0 0 16px currentColor;
+      transform: scale(1.07);
+    }
+
+    .action-btn.a0 {
+      border-color: #4fc3f7;
+      color: #4fc3f7;
+      background: rgba(79, 195, 247, 0.08);
+    }
+
+    .action-btn.a1 {
+      border-color: #81c784;
+      color: #81c784;
+      background: rgba(129, 199, 132, 0.08);
+    }
+
+    .action-btn.a2 {
+      border-color: #ffb74d;
+      color: #ffb74d;
+      background: rgba(255, 183, 77, 0.08);
+    }
+
+    .action-btn.a3 {
+      border-color: #e57373;
+      color: #e57373;
+      background: rgba(229, 115, 115, 0.08);
+    }
+
+    /* ── Progress bar ── */
+    .progress-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+    }
+
+    .progress-label span:first-child {
+      color: var(--muted);
+    }
+
+    .progress-label span:last-child {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .progress-bar {
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.6s ease;
+    }
+
+    /* ── Weather badge ── */
+    #weather-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(0, 191, 255, 0.08);
+      border: 1px solid rgba(0, 191, 255, 0.2);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    #weather-icon {
+      font-size: 1.3rem;
+    }
+
+    /* ── Controls ── */
+    .ctrl-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-start {
+      background: linear-gradient(135deg, #00e5a0, #00bfff);
+      color: #050d14;
+      box-shadow: 0 4px 20px rgba(0, 229, 160, 0.3);
+    }
+
+    .btn-start:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(0, 229, 160, 0.5);
+    }
+
+    .btn-stop {
+      background: rgba(255, 107, 107, 0.15);
+      color: var(--accent3);
+      border: 1px solid rgba(255, 107, 107, 0.3);
+    }
+
+    .btn-stop:hover {
+      background: rgba(255, 107, 107, 0.25);
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    /* ── Log ── */
+    #log-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    #log-list::-webkit-scrollbar {
+      width: 3px;
+    }
+
+    #log-list::-webkit-scrollbar-thumb {
+      background: var(--border);
+    }
+
+    #log-list li {
+      font-size: 0.65rem;
+      color: var(--muted);
+      padding: 3px 8px;
+      border-left: 2px solid var(--border);
+      border-radius: 2px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    #log-list li.log-good {
+      border-left-color: var(--accent);
+      color: var(--accent);
+    }
+
+    #log-list li.log-warn {
+      border-left-color: var(--accent4);
+      color: var(--accent4);
+    }
+
+    #log-list li.log-bad {
+      border-left-color: var(--accent3);
+      color: var(--accent3);
+    }
+
+    /* ── Reward spark bars ── */
+    #reward-spark {
+      display: flex;
+      gap: 2px;
+      align-items: flex-end;
+      height: 40px;
+    }
+
+    .spark-bar {
+      flex: 1;
+      border-radius: 2px 2px 0 0;
+      min-height: 4px;
+      transition: height 0.3s ease, background 0.3s ease;
+    }
+
+    /* ── Episode counter ── */
+    #ep-counter {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2rem;
+      font-weight: 700;
+      text-align: center;
+      background: linear-gradient(90deg, var(--accent3), var(--accent4));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* ── Animations ── */
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.3;
+      }
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateX(-6px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes rainDrop {
+      0% {
+        transform: translateY(-10px);
+        opacity: 0;
+      }
+
+      20% {
+        opacity: 1;
+      }
+
+      100% {
+        transform: translateY(60px);
+        opacity: 0;
+      }
+    }
+
+    /* ── Rain overlay ── */
+    #rain-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+
+    #rain-overlay.raining {
+      opacity: 1;
+    }
+
+    .raindrop {
+      position: absolute;
+      width: 1px;
+      height: 14px;
+      background: linear-gradient(to bottom, transparent, #7ecfff);
+      animation: rainDrop 0.8s linear infinite;
+    }
+
+    /* ── LSTM bar ── */
+    .lstm-accuracy {
+      height: 12px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      transition: width 0.8s ease;
+    }
+
+    /* ── Bottom info row ── */
+    .info-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .info-chip {
+      font-size: 0.65rem;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .info-chip span {
+      color: var(--accent);
+      font-weight: 700;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Header -->
+  <header id="header">
+    <h1>🌾 SMART AGRICULTURE AI</h1>
+    <div class="header-badges">
+      <div class="badge badge-ts">Thompson Sampling</div>
+      <div class="badge badge-lstm">DRQN · LSTM</div>
+      <div class="badge badge-dqn">DQN Irrigation</div>
+    </div>
+  </header>
+
+  <!-- Rain overlay -->
+  <div id="rain-overlay"></div>
+
+  <!-- Three.js canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- UI Overlay -->
+  <div id="ui-overlay">
+
+    <!-- LEFT PANEL – Sensor Placement (Thompson Sampling) -->
+    <div class="panel" id="panel-left">
+      <div class="panel-title"><span class="dot"></span>Sensor Placement · TS</div>
+
+      <div id="weather-badge">
+        <span id="weather-icon">☀️</span>
+        <span id="weather-text">Sunny — Normal Operations</span>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-label">Best Sensor Location</div>
+        <div class="metric-value" id="best-sensor">–</div>
+        <div class="metric-sub">Thompson Sampling Argmax</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-label">Exploration Iterations</div>
+        <div class="metric-value" id="ts-iter">0</div>
+        <div class="metric-sub">Beta distribution samples</div>
+      </div>
+
+      <div class="panel-title" style="margin-top:4px"><span></span>Sensor Heatmap (10×10)</div>
+      <div id="heatmap-grid"></div>
+
+      <div class="progress-row">
+        <div class="progress-label"><span>Sensor Confidence</span><span id="confidence-val">0%</span></div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="confidence-bar"
+            style="width:0%;background:linear-gradient(90deg,var(--accent2),var(--accent))"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER – Yield Chart -->
+    <div id="panel-center">
+      <div class="panel-title"><span class="dot"
+          style="background:var(--accent2);box-shadow:0 0 8px var(--accent2)"></span>DRQN · LSTM — Crop Yield Prediction
+      </div>
+      <div class="chart-wrap">
+        <canvas id="yieldChart"></canvas>
+      </div>
+      <div class="info-row">
+        <div class="info-chip">Actual <span id="actual-val">–</span></div>
+        <div class="info-chip">Predicted <span id="pred-val">–</span></div>
+        <div class="info-chip">RMSE <span id="rmse-val">–</span></div>
+        <div class="info-chip">Epochs <span id="epoch-val">0</span></div>
+      </div>
+      <div class="progress-row">
+        <div class="progress-label"><span>Model Confidence</span><span id="lstm-conf">0%</span></div>
+        <div class="progress-bar">
+          <div class="progress-fill lstm-accuracy" id="lstm-bar" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <button class="btn btn-start" id="btn-start">▶ START</button>
+        <button class="btn btn-stop" id="btn-stop" disabled>■ STOP</button>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL – DQN Irrigation -->
+    <div class="panel" id="panel-right">
+      <div class="panel-title"><span class="dot"
+          style="background:var(--accent3);box-shadow:0 0 8px var(--accent3)"></span>DQN · Smart Irrigation</div>
+
+      <div class="metric-card">
+        <div class="metric-label">Episode</div>
+        <div id="ep-counter">0</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-label">Avg. Reward</div>
+        <div class="metric-value" id="avg-reward">–</div>
+        <div class="metric-sub">Running mean over episodes</div>
+      </div>
+
+      <div class="panel-title" style="margin-top:4px"><span></span>Q-Value Actions</div>
+      <div class="action-row">
+        <div class="action-btn a0" id="act-0">🚰<br>No Water</div>
+        <div class="action-btn a1" id="act-1">💧<br>Low</div>
+        <div class="action-btn a2" id="act-2">💦<br>Medium</div>
+        <div class="action-btn a3" id="act-3">🌊<br>High</div>
+      </div>
+
+      <div class="panel-title" style="margin-top:4px"><span></span>State Sensors</div>
+      <div class="progress-row">
+        <div class="progress-label"><span>Soil Moisture</span><span id="sv-moisture">–</span></div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="bar-moisture"
+            style="width:0%;background:linear-gradient(90deg,#4fc3f7,#0288d1)"></div>
+        </div>
+      </div>
+      <div class="progress-row">
+        <div class="progress-label"><span>Temperature</span><span id="sv-temp">–</span></div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="bar-temp" style="width:0%;background:linear-gradient(90deg,#ffb74d,#f57c00)">
+          </div>
+        </div>
+      </div>
+      <div class="progress-row">
+        <div class="progress-label"><span>Humidity</span><span id="sv-hum">–</span></div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="bar-hum" style="width:0%;background:linear-gradient(90deg,#81c784,#388e3c)">
+          </div>
+        </div>
+      </div>
+      <div class="progress-row">
+        <div class="progress-label"><span>Sunlight</span><span id="sv-sun">–</span></div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="bar-sun" style="width:0%;background:linear-gradient(90deg,#ffd166,#f9a825)">
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-title" style="margin-top:4px"><span></span>Reward Spark</div>
+      <div id="reward-spark"></div>
+
+      <div class="panel-title" style="margin-top:4px"><span></span>System Log</div>
+      <ul id="log-list"></ul>
+    </div>
+
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    // ═══════════════════════════════════════════════════
+    //   THREE.JS SCENE
+    // ═══════════════════════════════════════════════════
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050d14);
+    scene.fog = new THREE.FogExp2(0x050d14, 0.015);
+
+    const W = container.clientWidth, H = container.clientHeight;
+    const camera = new THREE.PerspectiveCamera(55, W / H, 0.1, 1000);
+    camera.position.set(0, 28, 42);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(W, H);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    container.appendChild(renderer.domElement);
+
+    // Resize
+    window.addEventListener('resize', () => {
+      const w = container.clientWidth, h = container.clientHeight;
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    // ── Lighting ──
+    const ambient = new THREE.AmbientLight(0x112233, 1.2);
+    scene.add(ambient);
+
+    const sunLight = new THREE.DirectionalLight(0xfff5cc, 2.5);
+    sunLight.position.set(20, 40, 20);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight(0x00e5a0, 0.4);
+    rimLight.position.set(-20, 10, -20);
+    scene.add(rimLight);
+
+    // ── Stars ──
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(3000);
+    for (let i = 0; i < 3000; i++) starPos[i] = (Math.random() - 0.5) * 400;
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0x88ccff, size: 0.4, transparent: true, opacity: 0.6 });
+    scene.add(new THREE.Points(starGeo, starMat));
+
+    // ── Terrain (procedural heightmap) ──
+    const TERRAIN_W = 60, TERRAIN_D = 60, SEGS = 60;
+    const terrainGeo = new THREE.PlaneGeometry(TERRAIN_W, TERRAIN_D, SEGS, SEGS);
+    terrainGeo.rotateX(-Math.PI / 2);
+    const posArr = terrainGeo.attributes.position.array;
+
+    // Simple noise height
+    function noise(x, z) {
+      return Math.sin(x * 0.3) * 2 + Math.cos(z * 0.25) * 1.5
+        + Math.sin(x * 0.6 + z * 0.4) * 0.8 + Math.cos(x * 0.8 - z * 0.5) * 0.5;
+    }
+
+    for (let i = 0; i < posArr.length; i += 3) {
+      const x = posArr[i], z = posArr[i + 2];
+      const edge = Math.max(Math.abs(x) / 28, Math.abs(z) / 28);
+      posArr[i + 1] = noise(x, z) * Math.max(0, 1 - edge * 1.5);
+    }
+    terrainGeo.computeVertexNormals();
+
+    // Vertex colors for terrain
+    const colors = new Float32Array(posArr.length);
+    for (let i = 0; i < posArr.length; i += 3) {
+      const h = posArr[i + 1];
+      if (h > 1.5) { colors[i] = 0.7; colors[i + 1] = 0.85; colors[i + 2] = 0.55; } // hilltop – light
+      else if (h > 0) { colors[i] = 0.15; colors[i + 1] = 0.55; colors[i + 2] = 0.2; } // grass
+      else { colors[i] = 0.1; colors[i + 1] = 0.35; colors[i + 2] = 0.12; } // soil
+    }
+    terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+    terrain.receiveShadow = true;
+    scene.add(terrain);
+
+    // ── Farm Grid (sensor cells on terrain) ──
+    const GRID = 10;
+    const CELL = TERRAIN_W / GRID;
+    const sensorCells = [];
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        const geo = new THREE.BoxGeometry(CELL * 0.88, 0.18, CELL * 0.88);
+        const mat = new THREE.MeshPhysicalMaterial({
+          color: 0x1a7a40, roughness: 0.5, metalness: 0.0,
+          transparent: true, opacity: 0.82
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        const x = -TERRAIN_W / 2 + CELL * c + CELL / 2;
+        const z = -TERRAIN_D / 2 + CELL * r + CELL / 2;
+        mesh.position.set(x, 0.12, z);
+        mesh.castShadow = false; mesh.receiveShadow = true;
+        scene.add(mesh);
+        sensorCells.push({ mesh, r, c, idx: r * GRID + c });
+      }
+    }
+
+    // ── Sensor beacon ──
+    const sensorBeaconGeo = new THREE.CylinderGeometry(0.08, 0.08, 3, 8);
+    const sensorBeaconMat = new THREE.MeshPhysicalMaterial({ color: 0xff2222, emissive: 0xff0000, emissiveIntensity: 0.8, metalness: 0.8, roughness: 0.2 });
+    const sensorBeacon = new THREE.Mesh(sensorBeaconGeo, sensorBeaconMat);
+    sensorBeacon.visible = false;
+    scene.add(sensorBeacon);
+
+    // Beacon ring
+    const ringGeo = new THREE.TorusGeometry(1.2, 0.08, 8, 40);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xff4444, transparent: true, opacity: 0.7 });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.visible = false;
+    scene.add(ring);
+
+    // ── Particle system (pollen/dust) ──
+    const partGeo = new THREE.BufferGeometry();
+    const partCount = 200;
+    const partPos = new Float32Array(partCount * 3);
+    for (let i = 0; i < partCount; i++) {
+      partPos[i * 3] = (Math.random() - 0.5) * 50;
+      partPos[i * 3 + 1] = Math.random() * 8;
+      partPos[i * 3 + 2] = (Math.random() - 0.5) * 50;
+    }
+    partGeo.setAttribute('position', new THREE.BufferAttribute(partPos, 3));
+    const partMat = new THREE.PointsMaterial({ color: 0xffd166, size: 0.25, transparent: true, opacity: 0.5 });
+    const particles = new THREE.Points(partGeo, partMat);
+    scene.add(particles);
+
+    // ── Irrigation drone (GLB model) ──
+    const drone = new THREE.Object3D();
+    drone.position.set(0, 8, 0);
+    scene.add(drone);
+
+    // Drone light
+    const droneLight = new THREE.PointLight(0x00bfff, 1.5, 12);
+    drone.add(droneLight);
+
+    let droneMixer = null;
+    const threeClock = new THREE.Clock();
+
+    new GLTFLoader().load('/animated_drone.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        // Increased scale so the drone is clearly visible
+        model.scale.set(30.0, 30.0, 30.0);
+        // Add emissive material properties to ensure it's visible even in dark areas
+        model.traverse((child) => {
+          if (child.isMesh) {
+            if (child.material) {
+              child.material.emissive = new THREE.Color(0x2244ff);
+              child.material.emissiveIntensity = 0.2;
+            }
+          }
+        });
+        drone.add(model);
+        if (gltf.animations && gltf.animations.length > 0) {
+          droneMixer = new THREE.AnimationMixer(model);
+          gltf.animations.forEach(clip => droneMixer.clipAction(clip).play());
+        }
+      },
+      undefined,
+      (err) => {
+        // Fallback: blue octahedron if GLB fails to load
+        const fallbackMesh = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.6),
+          new THREE.MeshPhysicalMaterial({ color: 0x00bfff, metalness: 0.9, roughness: 0.1, emissive: 0x0044ff, emissiveIntensity: 0.3 })
+        );
+        drone.add(fallbackMesh);
+      }
+    );
+
+    // ── Water spray particles ──
+    const sprayGeo = new THREE.BufferGeometry();
+    const sprayCount = 60;
+    const sprayPos = new Float32Array(sprayCount * 3);
+    const sprayVel = [];
+    for (let i = 0; i < sprayCount; i++) {
+      sprayPos[i * 3] = 0; sprayPos[i * 3 + 1] = 0; sprayPos[i * 3 + 2] = 0;
+      sprayVel.push({ x: (Math.random() - 0.5) * 0.15, y: -0.05 - Math.random() * 0.1, z: (Math.random() - 0.5) * 0.15, life: 0, active: false });
+    }
+    sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
+    const sprayMat = new THREE.PointsMaterial({ color: 0x87ceeb, size: 0.3, transparent: true, opacity: 0.7 });
+    const spray = new THREE.Points(sprayGeo, sprayMat);
+    scene.add(spray);
+
+    // ── Camera auto-orbit ──
+    let camAngle = 0;
+    let running = false;
+    let irrigating = false;
+    let weather = 'sunny';
+
+    // ── Build heatmap DOM ──
+    const heatGrid = document.getElementById('heatmap-grid');
+    const cellDivs = [];
+    for (let i = 0; i < 100; i++) {
+      const d = document.createElement('div');
+      d.className = 'heatmap-cell';
+      d.dataset.tip = `Sensor ${i}: 0 rewards`;
+      d.style.background = '#1a3a2a';
+      heatGrid.appendChild(d);
+      cellDivs.push(d);
+    }
+
+    // ── Build reward spark bars ──
+    const sparkEl = document.getElementById('reward-spark');
+    const sparkBars = [];
+    const rewardHistory = [];
+    for (let i = 0; i < 30; i++) {
+      const b = document.createElement('div');
+      b.className = 'spark-bar';
+      b.style.height = '4px'; b.style.background = 'rgba(255,255,255,0.1)';
+      sparkEl.appendChild(b); sparkBars.push(b);
+    }
+
+    // ═══════════════════════════════════════════════════
+    //   CHART (Chart.js)
+    // ═══════════════════════════════════════════════════
+    const maxPoints = 50;
+    const actualData = [];
+    const predictData = [];
+    const labels = [];
+
+    const ctx = document.getElementById('yieldChart').getContext('2d');
+    const yieldChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Actual Yield',
+            data: actualData,
+            borderColor: 'rgba(0,229,160,0.9)',
+            backgroundColor: 'rgba(0,229,160,0.08)',
+            borderWidth: 2, fill: true, tension: 0.4, pointRadius: 0
+          },
+          {
+            label: 'Predicted Yield',
+            data: predictData,
+            borderColor: 'rgba(0,191,255,0.9)',
+            backgroundColor: 'rgba(0,191,255,0.06)',
+            borderWidth: 2, fill: true, tension: 0.4, pointRadius: 0,
+            borderDash: [4, 3]
+          }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        animation: { duration: 300 },
+        scales: {
+          x: { display: false },
+          y: {
+            min: 0, max: 1,
+            ticks: { color: '#6a9baa', font: { size: 10 } },
+            grid: { color: 'rgba(255,255,255,0.05)' }
+          }
+        },
+        plugins: { legend: { labels: { color: '#e0f7f3', font: { size: 10 }, boxWidth: 12 } } }
+      }
+    });
+
+    // ═══════════════════════════════════════════════════
+    //   UI UPDATE FUNCTIONS  (receive data from FastAPI)
+    // ═══════════════════════════════════════════════════
+    function updateHeatmap(ts) {
+      const success = ts.success;           // real NumPy array from Python
+      const maxS = Math.max(...success, 1);
+      const best = ts.best_arm;
+
+      cellDivs.forEach((d, i) => {
+        const ratio = success[i] / maxS;
+        if (i === best) {
+          d.style.background = '#ff2222';
+          d.style.boxShadow = '0 0 6px #ff2222';
+        } else {
+          const g = Math.floor(30 + ratio * 200);
+          d.style.background = `rgb(0,${g},${Math.floor(g * 0.4)})`;
+          d.style.boxShadow = 'none';
+        }
+        d.dataset.tip = `Sensor ${i}: ${Math.round(success[i])} rewards`;
+      });
+
+      document.getElementById('best-sensor').textContent = `Loc #${best}`;
+      document.getElementById('ts-iter').textContent = ts.iterations.toLocaleString();
+      document.getElementById('confidence-val').textContent = ts.confidence + '%';
+      document.getElementById('confidence-bar').style.width = ts.confidence + '%';
+
+      // 3D farm cells
+      sensorCells.forEach(({ mesh, idx }) => {
+        const r2 = success[idx] / maxS;
+        if (idx === best) {
+          mesh.material.color.set(0xff2222);
+          mesh.material.emissive = new THREE.Color(0xff0000);
+          mesh.material.emissiveIntensity = 0.5;
+          sensorBeacon.position.set(mesh.position.x, 1.5, mesh.position.z);
+          ring.position.set(mesh.position.x, 0.25, mesh.position.z);
+          sensorBeacon.visible = true; ring.visible = true;
+        } else {
+          const g = 0.15 + r2 * 0.45;
+          mesh.material.color.setRGB(0.05, g, 0.1);
+          mesh.material.emissive = new THREE.Color(0, 0, 0);
+        }
+      });
+    }
+
+    function updateYield(lstm) {
+      if (actualData.length >= maxPoints) { actualData.shift(); predictData.shift(); labels.shift(); }
+      actualData.push(lstm.actual);
+      predictData.push(lstm.predicted);
+      labels.push(lstm.epoch);
+      yieldChart.update('none');
+
+      document.getElementById('actual-val').textContent = lstm.actual;
+      document.getElementById('pred-val').textContent = lstm.predicted;
+      document.getElementById('rmse-val').textContent = lstm.rmse;
+      document.getElementById('epoch-val').textContent = lstm.epoch;
+      document.getElementById('lstm-conf').textContent = lstm.confidence + '%';
+      document.getElementById('lstm-bar').style.width = lstm.confidence + '%';
+    }
+
+    function updateDQN(dqn) {
+      irrigating = dqn.action >= 2;        // Medium or High → drone sprays
+      weather = dqn.weather;
+
+      // State sensor bars
+      document.getElementById('sv-moisture').textContent = (dqn.moisture * 100).toFixed(1) + '%';
+      document.getElementById('bar-moisture').style.width = (dqn.moisture * 100) + '%';
+      document.getElementById('sv-temp').textContent = dqn.temperature + '°C';
+      document.getElementById('bar-temp').style.width = ((dqn.temperature - 20) / 20 * 100) + '%';
+      document.getElementById('sv-hum').textContent = (dqn.humidity * 100).toFixed(1) + '%';
+      document.getElementById('bar-hum').style.width = (dqn.humidity * 100) + '%';
+      document.getElementById('sv-sun').textContent = (dqn.sunlight * 100).toFixed(1) + '%';
+      document.getElementById('bar-sun').style.width = (dqn.sunlight * 100) + '%';
+
+      // Q-action highlight
+      for (let a = 0; a < 4; a++)
+        document.getElementById('act-' + a).classList.toggle('active-action', a === dqn.action);
+
+      document.getElementById('ep-counter').textContent = dqn.episode;
+      document.getElementById('avg-reward').textContent = dqn.avg_reward;
+
+      // Spark
+      rewardHistory.push(dqn.reward);
+      const last30 = rewardHistory.slice(-30);
+      const minR = Math.min(...last30, -1), maxR = Math.max(...last30, 1);
+      sparkBars.forEach((b, i) => {
+        const v = last30[i] ?? 0;
+        const h = Math.max(4, ((v - minR) / (maxR - minR)) * 36);
+        b.style.height = h + 'px';
+        b.style.background = v > 0 ? 'var(--accent)' : 'var(--accent3)';
+      });
+
+      // Weather
+      const rain = document.getElementById('rain-overlay');
+      const icon = document.getElementById('weather-icon');
+      const txt = document.getElementById('weather-text');
+      if (weather === 'rainy') {
+        icon.textContent = '🌧️'; txt.textContent = 'Rainy — Irrigation Reduced';
+        rain.classList.add('raining');
+        sunLight.color.set(0x8899bb); sunLight.intensity = 1.2;
+        ambient.color.set(0x223344);
+      } else {
+        icon.textContent = '☀️'; txt.textContent = 'Sunny — Normal Operations';
+        rain.classList.remove('raining');
+        sunLight.color.set(0xfff5cc); sunLight.intensity = 2.5;
+        ambient.color.set(0x112233);
+      }
+
+      addLog(dqn.reward, dqn.action, dqn.moisture, dqn.episode);
+    }
+
+    // ═══════════════════════════════════════════════════
+    //   LOG
+    // ═══════════════════════════════════════════════════
+    const ACTION_LABELS = ['🚰 No Water', '💧 Low', '💦 Medium', '🌊 High'];
+    const logList = document.getElementById('log-list');
+
+    function addLog(reward, action, moisture, ep) {
+      const li = document.createElement('li');
+      const time = new Date().toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (reward > 0) {
+        li.className = 'log-good';
+        li.textContent = `[${time}] ✓ Ep #${ep}: ${ACTION_LABELS[action].slice(2)} → R=${reward}`;
+      } else if (reward > -3) {
+        li.className = 'log-warn';
+        li.textContent = `[${time}] △ Ep #${ep}: Suboptimal, R=${reward}`;
+      } else {
+        li.className = 'log-bad';
+        li.textContent = `[${time}] ✕ Penalty R=${reward} (M=${(moisture * 100).toFixed(1)}%)`;
+      }
+      logList.prepend(li);
+      while (logList.children.length > 12) logList.removeChild(logList.lastChild);
+    }
+
+    // ═══════════════════════════════════════════════════
+    //   THREE.JS ANIMATION LOOP
+    // ═══════════════════════════════════════════════════
+    let clock = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      clock += 0.005;
+
+      camAngle += 0.0015;
+      camera.position.x = Math.sin(camAngle) * 42;
+      camera.position.z = Math.cos(camAngle) * 42;
+      camera.position.y = 24 + Math.sin(clock * 0.5) * 2;
+      camera.lookAt(0, 2, 0);
+
+      // Drone patrol
+      drone.position.x = Math.sin(clock * 0.7) * 12;
+      drone.position.z = Math.cos(clock * 0.5) * 10;
+      drone.position.y = 8 + Math.sin(clock * 1.2) * 1.5;
+      if (droneMixer) droneMixer.update(threeClock.getDelta());
+
+      // Water spray
+      if (irrigating) {
+        const sp = sprayGeo.attributes.position.array;
+        for (let i = 0; i < sprayCount; i++) {
+          const v = sprayVel[i];
+          if (!v.active || v.life <= 0) {
+            v.active = true; v.life = 1;
+            sp[i * 3] = drone.position.x; sp[i * 3 + 1] = drone.position.y - 0.5; sp[i * 3 + 2] = drone.position.z;
+            v.x = (Math.random() - 0.5) * 0.2; v.y = -0.08 - Math.random() * 0.06; v.vz = (Math.random() - 0.5) * 0.2;
+          }
+          sp[i * 3] += v.x; sp[i * 3 + 1] += v.y; sp[i * 3 + 2] += v.vz || 0;
+          v.life -= 0.03; if (sp[i * 3 + 1] < 0.2) v.life = 0;
+        }
+        sprayGeo.attributes.position.needsUpdate = true;
+        spray.visible = true;
+      } else { spray.visible = false; }
+
+      // Particles drift
+      const pp = partGeo.attributes.position.array;
+      for (let i = 0; i < partCount; i++) {
+        pp[i * 3] += Math.sin(clock + i) * 0.003;
+        pp[i * 3 + 1] += 0.005;
+        if (pp[i * 3 + 1] > 9) pp[i * 3 + 1] = 0;
+      }
+      partGeo.attributes.position.needsUpdate = true;
+
+      // Ring pulse
+      if (ring.visible) {
+        ring.scale.set(1 + 0.15 * Math.sin(clock * 4), 1, 1 + 0.15 * Math.sin(clock * 4));
+        ring.material.opacity = 0.4 + 0.3 * Math.abs(Math.sin(clock * 3));
+        sensorBeacon.material.emissiveIntensity = 0.5 + 0.4 * Math.sin(clock * 5);
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // Build rain drops
+    const rainOvl = document.getElementById('rain-overlay');
+    for (let i = 0; i < 80; i++) {
+      const d = document.createElement('div'); d.className = 'raindrop';
+      d.style.left = Math.random() * 100 + '%'; d.style.top = Math.random() * 100 + '%';
+      d.style.animationDelay = Math.random() * 0.8 + 's';
+      d.style.animationDuration = (0.5 + Math.random() * 0.4) + 's';
+      rainOvl.appendChild(d);
+    }
+
+    // ═══════════════════════════════════════════════════
+    //   FASTAPI SIMULATION LOOP
+    // ═══════════════════════════════════════════════════
+    let simInterval = null;
+
+    async function simStep() {
+      try {
+        const res = await fetch('/api/step', { method: 'POST' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        updateHeatmap(data.ts);
+        updateYield(data.lstm);
+        updateDQN(data.dqn);
+      } catch (e) {
+        const li = document.createElement('li');
+        li.className = 'log-bad';
+        li.textContent = '⚠ API error: ' + e.message;
+        logList.prepend(li);
+      }
+    }
+
+    document.getElementById('btn-start').addEventListener('click', async () => {
+      if (simInterval) return;
+      document.getElementById('btn-start').disabled = true;
+      document.getElementById('btn-stop').disabled = false;
+      logList.innerHTML = '';
+      const li = document.createElement('li'); li.className = 'log-good';
+      li.textContent = '▶ Connected to FastAPI — real TF/NumPy models active';
+      logList.appendChild(li);
+      await simStep();                        // first step immediately
+      simInterval = setInterval(simStep, 1400);
+    });
+
+    document.getElementById('btn-stop').addEventListener('click', () => {
+      if (!simInterval) return;
+      clearInterval(simInterval); simInterval = null; irrigating = false;
+      document.getElementById('btn-start').disabled = false;
+      document.getElementById('btn-stop').disabled = true;
+      document.getElementById('rain-overlay').classList.remove('raining');
+      const li = document.createElement('li'); li.className = 'log-warn';
+      li.textContent = '■ Simulation paused';
+      logList.prepend(li);
+    });
+  </script>
+</body>
+
+</html>
+
+
+// ═══════════════════════════════════════════════════
+const N_ARMS = 100; // 10x10
+let tsSuccess = new Array(N_ARMS).fill(0);
+let tsFailure = new Array(N_ARMS).fill(0);
+let tsBestArm = 4;
+let tsIter = 0;
+const TRUE_BEST = 42; // sensor idx (row 4, col 2)
+
+function tsStep() {
+const samples = tsSuccess.map((s,i) => jsBeta(s+1, tsFailure[i]+1));
+const chosen = samples.indexOf(Math.max(...samples));
+const reward = Math.random() < (chosen===TRUE_BEST ? 0.85 : 0.2) ? 1 : 0; if(reward===1) tsSuccess[chosen]++; else
+  tsFailure[chosen]++; tsIter++; tsBestArm=tsSuccess.indexOf(Math.max(...tsSuccess)); return chosen; } // Simple Beta
+  sampler (approximation) function jsBeta(a, b) { const x=gammaRnd(a), y=gammaRnd(b); return x/(x+y); } function
+  gammaRnd(shape) { if(shape < 1) return gammaRnd(1+shape) * Math.pow(Math.random(), 1/shape); const d=shape-1/3,
+  c=1/Math.sqrt(9*d); while(true) { let x, v; do { x=randn(); v=1+c*x; } while(v<=0); v=v*v*v; const u=Math.random();
+  if(u < 1-0.0331*(x*x)*(x*x)) return d*v; if(Math.log(u) < 0.5*x*x+d*(1-v+Math.log(v))) return d*v; } } function
+  randn() { let u=0,v=0; while(u===0) u=Math.random(); while(v===0) v=Math.random(); return
+  Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); } // ── Build heatmap DOM ── const
+  heatGrid=document.getElementById('heatmap-grid'); const cellDivs=[]; for(let i=0;i<100;i++){ const
+  d=document.createElement('div'); d.className='heatmap-cell' ; d.dataset.tip=`Sensor ${i}: 0 rewards`;
+  d.style.background='#1a3a2a' ; heatGrid.appendChild(d); cellDivs.push(d); } function updateHeatmap() { const
+  maxS=Math.max(...tsSuccess, 1); cellDivs.forEach((d,i)=>{
+  const ratio = tsSuccess[i]/maxS;
+  if(i===tsBestArm){
+  d.style.background = `#ff2222`;
+  d.style.boxShadow = `0 0 6px #ff2222`;
+  } else {
+  const g = Math.floor(30 + ratio*200);
+  d.style.background = `rgb(0,${g},${Math.floor(g*0.4)})`;
+  d.style.boxShadow = 'none';
+  }
+  d.dataset.tip = `Sensor ${i}: ${tsSuccess[i]} rewards`;
+  });
+
+  document.getElementById('best-sensor').textContent = `Loc #${tsBestArm}`;
+  document.getElementById('ts-iter').textContent = tsIter.toLocaleString();
+  const conf = Math.min(100, Math.round(tsSuccess[tsBestArm]/(tsIter+1)*100*3));
+  document.getElementById('confidence-val').textContent = conf+'%';
+  document.getElementById('confidence-bar').style.width = conf+'%';
+
+  // Update 3D cell
+  sensorCells.forEach(({mesh,idx})=>{
+  const r2 = tsSuccess[idx]/maxS;
+  if(idx===tsBestArm){
+  mesh.material.color.set(0xff2222);
+  mesh.material.emissive = new THREE.Color(0xff0000);
+  mesh.material.emissiveIntensity = 0.5;
+  sensorBeacon.position.set(mesh.position.x, 1.5, mesh.position.z);
+  ring.position.set(mesh.position.x, 0.25, mesh.position.z);
+  sensorBeacon.visible = true; ring.visible = true;
+  } else {
+  const g = 0.15+r2*0.45;
+  mesh.material.color.setRGB(0.05, g, 0.1);
+  mesh.material.emissive = new THREE.Color(0,0,0);
+  }
+  });
+  }
+
+  // ═══════════════════════════════════════════════════
+  // YIELD CHART (DRQN style)
+  // ═══════════════════════════════════════════════════
+  const maxPoints = 50;
+  const actualData = [];
+  const predictData = [];
+  const labels = [];
+
+  const ctx = document.getElementById('yieldChart').getContext('2d');
+  const yieldChart = new Chart(ctx, {
+  type: 'line',
+  data: {
+  labels,
+  datasets: [
+  {
+  label:'Actual Yield',
+  data: actualData,
+  borderColor: 'rgba(0,229,160,0.9)',
+  backgroundColor: 'rgba(0,229,160,0.08)',
+  borderWidth: 2, fill: true, tension: 0.4, pointRadius: 0
+  },
+  {
+  label:'Predicted Yield',
+  data: predictData,
+  borderColor: 'rgba(0,191,255,0.9)',
+  backgroundColor: 'rgba(0,191,255,0.06)',
+  borderWidth: 2, fill: true, tension: 0.4, pointRadius: 0,
+  borderDash: [4,3]
+  }
+  ]
+  },
+  options: {
+  responsive: true, maintainAspectRatio: false,
+  animation: { duration: 300 },
+  scales: {
+  x: { display: false },
+  y: { min: 0, max: 1,
+  ticks: { color:'#6a9baa', font:{size:10} },
+  grid: { color:'rgba(255,255,255,0.05)' } }
+  },
+  plugins: { legend: { labels:{ color:'#e0f7f3', font:{size:10}, boxWidth:12 } } }
+  }
+  });
+
+  let epochCount = 0;
+  function yieldStep() {
+  epochCount++;
+  const noise = () => (Math.random()-0.5)*0.06;
+  const t = Date.now()/3000;
+  const actual = 0.45 + 0.35*Math.sin(t) + 0.15*Math.sin(t*2.3);
+  const error = noise();
+  const pred = Math.max(0,Math.min(1, actual+error));
+
+  if(actualData.length>=maxPoints){ actualData.shift(); predictData.shift(); labels.shift(); }
+  actualData.push(actual); predictData.push(pred); labels.push(epochCount);
+  yieldChart.update('none');
+
+  const rmse = Math.abs(error).toFixed(3);
+  document.getElementById('actual-val').textContent = actual.toFixed(3);
+  document.getElementById('pred-val').textContent = pred.toFixed(3);
+  document.getElementById('rmse-val').textContent = rmse;
+  document.getElementById('epoch-val').textContent = epochCount;
+  const conf = Math.min(97, 50+epochCount*0.15);
+  document.getElementById('lstm-conf').textContent = conf.toFixed(1)+'%';
+  document.getElementById('lstm-bar').style.width = conf+'%';
+  }
+
+  // ═══════════════════════════════════════════════════
+  // DQN IRRIGATION SIM
+  // ═══════════════════════════════════════════════════
+  const ACTION_LABELS = ['🚰 No Water','💧 Low','💦 Medium','🌊 High'];
+  const rewardHistory = [];
+  let episodeCount = 0;
+  const sparkBars = [];
+
+  // Build spark
+  const sparkEl = document.getElementById('reward-spark');
+  for(let i=0;i<30;i++){ const b=document.createElement('div'); b.className='spark-bar' ; b.style.height='4px' ;
+    b.style.background='rgba(255,255,255,0.1)' ; sparkEl.appendChild(b); sparkBars.push(b); } function dqnStep() { const
+    moisture=Math.random(); const temp=Math.random(); const humidity=Math.random(); const sunlight=Math.random(); let
+    action; if(moisture < 0.25) action=3; else if(moisture < 0.5) action=2; else if(moisture < 0.75) action=1; else
+    action=0; // Add noise/exploration if(Math.random()<0.15) action=Math.floor(Math.random()*4); let reward;
+    if(moisture < 0.3 && action===3) reward=10; else if(moisture> 0.8 && action===0) reward = 5;
+    else if(action===0 && moisture < 0.5) reward=-5; else reward=-2 + action; rewardHistory.push(reward);
+      episodeCount++; irrigating=action===3 || action===2; // Update state bars const pct=v=> (v*100).toFixed(1)+'%';
+      document.getElementById('sv-moisture').textContent = pct(moisture);
+      document.getElementById('bar-moisture').style.width = (moisture*100)+'%';
+      document.getElementById('sv-temp').textContent = (20+temp*20).toFixed(1)+'°C';
+      document.getElementById('bar-temp').style.width = (temp*100)+'%';
+      document.getElementById('sv-hum').textContent = pct(humidity);
+      document.getElementById('bar-hum').style.width = (humidity*100)+'%';
+      document.getElementById('sv-sun').textContent = pct(sunlight);
+      document.getElementById('bar-sun').style.width = (sunlight*100)+'%';
+
+      // Highlight action
+      for(let a=0;a<4;a++){ const el=document.getElementById('act-'+a); el.classList.toggle('active-action',
+        a===action); } // Ep counter document.getElementById('ep-counter').textContent=episodeCount; const
+        avg=(rewardHistory.slice(-50).reduce((a,b)=>a+b,0)/Math.min(50,rewardHistory.length)).toFixed(2);
+        document.getElementById('avg-reward').textContent = avg;
+
+        // Spark
+        const last30 = rewardHistory.slice(-30);
+        const minR=Math.min(...last30,-1), maxR=Math.max(...last30,1);
+        sparkBars.forEach((b,i)=>{
+        const v = last30[i]??0;
+        const h = Math.max(4, ((v-minR)/(maxR-minR))*36);
+        b.style.height = h+'px';
+        b.style.background = v>0?'var(--accent)':'var(--accent3)';
+        });
+
+        // Weather
+        weather = Math.random()<0.15?'rainy':'sunny'; updateWeather(); // Log addLog(reward, action, moisture); return {
+          moisture, action, reward }; } function updateWeather() { const rain=document.getElementById('rain-overlay');
+          const icon=document.getElementById('weather-icon'); const txt=document.getElementById('weather-text');
+          if(weather==='rainy' ){ icon.textContent='🌧️' ; txt.textContent='Rainy — Irrigation Reduced' ;
+          rain.classList.add('raining'); sunLight.color.set(0x8899bb); sunLight.intensity=1.2;
+          ambient.color.set(0x223344); terrain.material.vertexColors=true; } else { icon.textContent='☀️' ;
+          txt.textContent='Sunny — Normal Operations' ; rain.classList.remove('raining'); sunLight.color.set(0xfff5cc);
+          sunLight.intensity=2.5; ambient.color.set(0x112233); } } // Build rain drops const
+          rainOvl=document.getElementById('rain-overlay'); for(let i=0;i<80;i++){ const d=document.createElement('div');
+          d.className='raindrop' ; d.style.left=Math.random()*100+'%'; d.style.top=Math.random()*100+'%';
+          d.style.animationDelay=Math.random()*0.8+'s'; d.style.animationDuration=(0.5+Math.random()*0.4)+'s';
+          rainOvl.appendChild(d); } // Log system const logList=document.getElementById('log-list'); function
+          addLog(reward, action, moisture) { const li=document.createElement('li'); const time=new
+          Date().toLocaleTimeString('en',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'}); if(reward>0){
+          li.className='log-good'; li.textContent=`[${time}] ✓ Ep #${episodeCount}:
+          Action="${ACTION_LABELS[action].slice(2)}" → R=${reward}`; }
+          else if(reward>-3){ li.className='log-warn'; li.textContent=`[${time}] △ Ep #${episodeCount}: Suboptimal
+          action, R=${reward}`; }
+          else { li.className='log-bad'; li.textContent=`[${time}] ✕ Penalty R=${reward} (M=${moisture.toFixed(2)})`; }
+          logList.prepend(li);
+          while(logList.children.length>12) logList.removeChild(logList.lastChild);
+          }
+
+          // ═══════════════════════════════════════════════════
+          // ANIMATION LOOP
+          // ═══════════════════════════════════════════════════
+          let clock = 0;
+          function animate() {
+          requestAnimationFrame(animate);
+          clock += 0.005;
+
+          // Camera orbit
+          camAngle += 0.0015;
+          camera.position.x = Math.sin(camAngle)*42;
+          camera.position.z = Math.cos(camAngle)*42;
+          camera.position.y = 24 + Math.sin(clock*0.5)*2;
+          camera.lookAt(0, 2, 0);
+
+          // Drone patrol
+          drone.position.x = Math.sin(clock*0.7)*12;
+          drone.position.z = Math.cos(clock*0.5)*10;
+          drone.position.y = 8 + Math.sin(clock*1.2)*1.5;
+          drone.rotation.y += 0.03;
+
+          // Water spray when irrigating
+          if(irrigating) {
+          const sp = sprayGeo.attributes.position.array;
+          for(let i=0;i<sprayCount;i++){ const v=sprayVel[i]; if(!v.active || v.life<=0){ v.active=true; v.life=1;
+            sp[i*3]=drone.position.x; sp[i*3+1]=drone.position.y-0.5; sp[i*3+2]=drone.position.z;
+            v.x=(Math.random()-0.5)*0.2; v.y=-0.08-Math.random()*0.06; v.vz=(Math.random()-0.5)*0.2; } sp[i*3] +=v.x;
+            sp[i*3+1]+=v.y; sp[i*3+2]+=v.vz||0; v.life -=0.03; if(sp[i*3+1]<0.2) v.life=0; }
+            sprayGeo.attributes.position.needsUpdate=true; spray.visible=true; } else { spray.visible=false; } //
+            Particles drift const pp=partGeo.attributes.position.array; for(let i=0;i<partCount;i++){ pp[i*3]
+            +=Math.sin(clock+i)*0.003; pp[i*3+1]+=0.005; if(pp[i*3+1]>9){ pp[i*3+1]=0; }
+            }
+            partGeo.attributes.position.needsUpdate=true;
+
+            // Ring pulse
+            if(ring.visible){
+            ring.scale.set(1+0.15*Math.sin(clock*4), 1, 1+0.15*Math.sin(clock*4));
+            ring.material.opacity = 0.4+0.3*Math.abs(Math.sin(clock*3));
+            sensorBeacon.material.emissiveIntensity = 0.5+0.4*Math.sin(clock*5);
+            }
+
+            renderer.render(scene, camera);
+            }
+            animate();
+
+            // ═══════════════════════════════════════════════════
+            // SIMULATION LOOP
+            // ═══════════════════════════════════════════════════
+            let simInterval = null;
+            let stepCount = 0;
+
+            function simStep() {
+            stepCount++;
+            // Run 5 TS iterations per step
+            for(let i=0;i<5;i++) tsStep(); updateHeatmap(); yieldStep(); dqnStep(); }
+              document.getElementById('btn-start').addEventListener('click', ()=> {
+              if(simInterval) return;
+              running = true;
+              simInterval = setInterval(simStep, 1200);
+              document.getElementById('btn-start').disabled = true;
+              document.getElementById('btn-stop').disabled = false;
+              addLog(0, 0, 0.5); // init
+              logList.innerHTML='';
+              const li=document.createElement('li');
+              li.className='log-good';
+              li.textContent='▶ Simulation started — all algorithms active';
+              logList.appendChild(li);
+              });
+
+              document.getElementById('btn-stop').addEventListener('click', () => {
+              if(!simInterval) return;
+              clearInterval(simInterval);
+              simInterval = null; running = false; irrigating = false;
+              document.getElementById('btn-start').disabled = false;
+              document.getElementById('btn-stop').disabled = true;
+              const li=document.createElement('li');
+              li.className='log-warn';
+              li.textContent='■ Simulation paused';
+              logList.prepend(li);
+              });
+              </script>
+              </body>
+
+              </html>
